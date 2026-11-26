@@ -396,58 +396,199 @@
   }
 
   // ============================================================
-  // SCROLL ANIMATIONS (Intersection Observer)
+  // SCROLL ANIMATIONS (Editorial / Cinematic Reveal System)
   // ============================================================
   function initScrollAnimations() {
     // Check for reduced motion preference
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReducedMotion) return;
 
-    const animateSelectors = [
-      '.problem-callout',
+    const assignReveal = (selector, type, staggerMs = 95, maxGroup = 4) => {
+      const elements = $$(selector);
+      elements.forEach((el) => {
+        if (el.hasAttribute('data-animate') || el.classList.contains('reveal')) return;
+        el.setAttribute('data-animate', type);
+        const parent = el.parentElement;
+        const siblingIndex = parent
+          ? Array.from(parent.children).filter(child => child.matches(selector)).indexOf(el)
+          : 0;
+        const delay = Math.max(0, siblingIndex % maxGroup) * staggerMs;
+        if (delay > 0) {
+          el.style.transitionDelay = `${delay}ms`;
+        }
+      });
+    };
+
+    // 1. Editorial Split-Word Masked Headline Reveals (AOD / GSAP SplitText style)
+    const splitHeadlineSelectors = [
+      '.hero-left > h1',
+      '.ab-hero-inner h1',
+      '.ww-hero-inner h1',
+      '.wd-opener-inner h1',
+      '.ow-hero-inner h1',
+      '.fit-hero-left h1',
+      '.contact-hero-inner h1',
+      '.car-hero-inner h1',
+      '.ins-hero-inner h1',
+      '.section-header h2',
+      '.problem-section h2',
+      '.why-c h2',
+      '.icp-left h2',
+      '.co h2',
+      '.final-cta-inner h2',
+      '.ab-phil h2',
+      '.ab-team-hdr h2',
+      '.ab-how-left h2',
+      '.ab-cta-inner h2',
+      '.ww-arch-h',
+      '.ww-mirror-h',
+      '.wd-detail-section h2',
+      '.wd-cta-inner h2',
+      '.ow-cta-inner h2',
+      '.car-roles-inner h2',
+      '.car-values-inner h2',
+      '.fit-main-inner h2',
+      '.contact-main-inner h2',
+      '.ins-featured-card h2'
+    ];
+
+    const splitWordsInElement = (heading) => {
+      if (heading.classList.contains('cfoa-split-heading')) return;
+      heading.classList.add('cfoa-split-heading');
+      heading.setAttribute('data-animate', 'split');
+
+      let wordIndex = 0;
+      const walkAndWrap = (node) => {
+        if (node.nodeType === Node.TEXT_NODE) {
+          const text = node.nodeValue;
+          if (!text || !text.trim()) return;
+          const frag = document.createDocumentFragment();
+          const parts = text.split(/(\s+)/);
+          parts.forEach((part) => {
+            if (!part) return;
+            if (/^\s+$/.test(part)) {
+              frag.appendChild(document.createTextNode(part));
+            } else {
+              const mask = document.createElement('span');
+              mask.className = 'cfoa-word-mask';
+              const word = document.createElement('span');
+              word.className = 'cfoa-word';
+              word.textContent = part;
+              const delay = Math.min(wordIndex * 42, 460);
+              word.style.transitionDelay = `${delay}ms`;
+              wordIndex++;
+              mask.appendChild(word);
+              frag.appendChild(mask);
+            }
+          });
+          node.parentNode.replaceChild(frag, node);
+        } else if (node.nodeType === Node.ELEMENT_NODE && node.tagName !== 'BR' && node.tagName !== 'SVG') {
+          Array.from(node.childNodes).forEach(walkAndWrap);
+        }
+      };
+
+      Array.from(heading.childNodes).forEach(walkAndWrap);
+    };
+
+    splitHeadlineSelectors.forEach((sel) => {
+      $$(sel).forEach(splitWordsInElement);
+    });
+
+    // 2. Hero entrance choreography (subtext, buttons, trust bar)
+    const heroGroups = [
+      '.hero-left > .hero-sub, .hero-left > .hero-actions, .hero-left > .hero-trust',
+      '.ab-hero-inner > *:not(h1)',
+      '.ww-hero-inner > p',
+      '.wd-opener-inner > *:not(h1)',
+      '.ow-hero-inner > *:not(h1)',
+      '.fit-hero-left > *:not(h1)',
+      '.contact-hero-inner > *:not(h1)',
+      '.car-hero-inner > *:not(h1)',
+      '.ins-hero-inner > *:not(h1)'
+    ];
+    heroGroups.forEach(sel => assignReveal(sel, 'fade-up', 120, 5));
+
+    // 3. Wipe reveals for callouts and featured media
+    assignReveal('.problem-callout, .ins-featured-card', 'clip-left', 0, 1);
+
+    // 4. Scale-in reveals for proof/metric tiles
+    assignReveal('.ab-stat, .ww-proof-card, .hero-card', 'scale-in', 95, 4);
+
+    // 5. Cinematic blur-rise reveals for cards, steps, and content blocks
+    const fadeUpSelectors = [
+      '.problem-item',
       '.why-card',
       '.icp-card',
       '.team-card',
       '.co-card',
       '.case-card',
       '.service-card',
-      '.ab-stat',
+      '.ab-card',
+      '.ab-tile',
+      '.ab-how-item',
+      '.ww-arch-card',
+      '.ww-mirror-card',
+      '.ww-sly-card',
+      '.wd-sit-card',
+      '.wd-scope-item',
       '.ow-card',
       '.car-val-card',
       '.car-role-card',
       '.ins-card',
       '.contact-info-card',
       '.contact-faq-card',
-      '.section-header',
+      '.fit-card',
+      '.fit-check-row',
+      '.process-step',
+      '.kfaq',
+      '.section-header .section-overline',
+      '.section-header p',
       '.final-cta-inner'
     ];
-
-    animateSelectors.forEach(selector => {
-      $$(selector).forEach((el, i) => {
-        if (!el.hasAttribute('data-animate') && !el.classList.contains('reveal')) {
-          el.setAttribute('data-animate', 'fade-up');
-          // Stagger grid items gracefully
-          el.style.transitionDelay = `${(i % 3) * 90}ms`;
-        }
-      });
-    });
+    fadeUpSelectors.forEach(sel => assignReveal(sel, 'fade-up', 100, 4));
 
     const animatedElements = $$('[data-animate], .reveal');
     if (!animatedElements.length) return;
 
+    const revealElement = (el) => {
+      if (el.classList.contains('is-visible')) return;
+      el.classList.add('is-visible');
+      const settle = () => el.classList.add('is-settled');
+      el.addEventListener('transitionend', (e) => {
+        if (e.target === el && (e.propertyName === 'opacity' || e.propertyName === 'transform')) {
+          settle();
+        }
+      }, { once: true });
+      const delayMs = parseFloat(el.style.transitionDelay) || 0;
+      setTimeout(settle, 1050 + delayMs);
+    };
+
     const observer = new IntersectionObserver((entries) => {
       entries.forEach(entry => {
         if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
+          revealElement(entry.target);
           observer.unobserve(entry.target);
         }
       });
     }, {
-      threshold: 0.1,
-      rootMargin: '0px 0px -40px 0px'
+      threshold: 0.08,
+      rootMargin: '0px 0px -30px 0px'
     });
 
     animatedElements.forEach(el => observer.observe(el));
+
+    // Ensure initial viewport elements trigger cleanly after curtain/paint
+    setTimeout(() => {
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      animatedElements.forEach(el => {
+        if (el.classList.contains('is-visible')) return;
+        const rect = el.getBoundingClientRect();
+        if (rect.top < vh * 0.95 && rect.bottom > 0) {
+          revealElement(el);
+          observer.unobserve(el);
+        }
+      });
+    }, 120);
   }
 
   // ============================================================
@@ -667,11 +808,81 @@
   }
 
   // ============================================================
+  // NAVBAR PAGE TRANSITIONS (Desktop & Mobile)
+  // ============================================================
+  function initDesktopPageTransitions() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const navLinks = $$(
+      '.site-header .nav-desktop a, .site-header .btn-nav.desktop-only, ' +
+      '.site-header .nav-mobile a, .site-header .mobile-cta a, .site-header .logo'
+    );
+    if (!navLinks.length) return;
+
+    let isTransitioning = false;
+    let navTimer = null;
+
+    const resetTransitionState = () => {
+      if (navTimer) {
+        clearTimeout(navTimer);
+        navTimer = null;
+      }
+      isTransitioning = false;
+      document.documentElement.classList.remove('cfoa-page-exit', 'cfoa-home-exit');
+      navLinks.forEach(el => el.classList.remove('is-navigating'));
+    };
+
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) {
+        resetTransitionState();
+      }
+    });
+
+    navLinks.forEach(link => {
+      link.addEventListener('click', (e) => {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (link.target === '_blank' || link.hasAttribute('download')) return;
+
+        const href = link.getAttribute('href');
+        if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:')) return;
+
+        let targetUrl;
+        try {
+          targetUrl = new URL(link.href, window.location.href);
+        } catch (_) {
+          return;
+        }
+
+        if (targetUrl.origin !== window.location.origin) return;
+        if (targetUrl.pathname === window.location.pathname && targetUrl.search === window.location.search) {
+          return;
+        }
+
+        e.preventDefault();
+        if (isTransitioning) return;
+        isTransitioning = true;
+
+        link.classList.add('is-navigating');
+        const darkHero = $('.hero');
+        if (darkHero && window.scrollY < darkHero.offsetHeight) {
+          document.documentElement.classList.add('cfoa-home-exit');
+        }
+        document.documentElement.classList.add('cfoa-page-exit');
+
+        navTimer = setTimeout(() => {
+          window.location.href = targetUrl.href;
+        }, 360);
+      });
+    });
+  }
+
+  // ============================================================
   // INITIALIZATION
   // ============================================================
   function init() {
     // Core functionality
     initMobileNav();
+    initDesktopPageTransitions();
     initCookieConsent();
     initTestimonialCarousel();
     initLogoMarquee();
@@ -709,10 +920,12 @@
       const mouse = { x: -1000, y: -1000, active: false };
 
       function resize() {
-        const rect = hero ? hero.getBoundingClientRect() : canvas.getBoundingClientRect();
+        const w = hero ? hero.clientWidth : canvas.clientWidth;
+        const h = hero ? hero.clientHeight : canvas.clientHeight;
+        if (!w || !h) return;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        width = rect.width;
-        height = rect.height;
+        width = w;
+        height = h;
         canvas.width = width * dpr;
         canvas.height = height * dpr;
         ctx.setTransform(1, 0, 0, 1, 0, 0); // reset transform
@@ -723,6 +936,9 @@
       }
       resize();
       window.addEventListener('resize', resize, { passive: true });
+      if ('ResizeObserver' in window && hero) {
+        new ResizeObserver(resize).observe(hero);
+      }
 
       if (hero) {
         hero.addEventListener('mousemove', (e) => {
@@ -1180,24 +1396,6 @@
           ctx.shadowBlur = 10;
           ctx.fillText('$', cx, cy + shieldH * 0.03);
           ctx.shadowBlur = 0;
-
-          // Interactive mouse crosshair when hovering
-          if (mouse.active && mouse.x >= 0 && mouse.x <= width) {
-            ctx.beginPath();
-            ctx.arc(mouse.x, mouse.y, 8, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(37, 99, 235, 0.5)';
-            ctx.lineWidth = 1.2;
-            ctx.stroke();
-
-            ctx.beginPath();
-            ctx.moveTo(mouse.x - 12, mouse.y);
-            ctx.lineTo(mouse.x + 12, mouse.y);
-            ctx.moveTo(mouse.x, mouse.y - 12);
-            ctx.lineTo(mouse.x, mouse.y + 12);
-            ctx.strokeStyle = 'rgba(37, 99, 235, 0.3)';
-            ctx.lineWidth = 0.8;
-            ctx.stroke();
-          }
         }
 
         // ========================================================
@@ -1794,11 +1992,20 @@
           let maxR = Math.min(height * 0.36, width * 0.22, 160);
 
           if (placeholder) {
-            const pRect = placeholder.getBoundingClientRect();
-            const hRect = hero.getBoundingClientRect();
-            cx = pRect.left - hRect.left + pRect.width * 0.5;
-            cy = pRect.top - hRect.top + pRect.height * 0.5;
-            maxR = Math.min(pRect.width * 0.42, pRect.height * 0.42, 145);
+            // Compute unscaled layout offsets relative to hero so CSS page-enter transforms never skew cx/cy
+            let pLeft = 0;
+            let pTop = 0;
+            let cur = placeholder;
+            while (cur && cur !== hero) {
+              pLeft += cur.offsetLeft;
+              pTop += cur.offsetTop;
+              cur = cur.offsetParent;
+            }
+            const pW = placeholder.offsetWidth;
+            const pH = placeholder.offsetHeight;
+            cx = pLeft + pW * 0.5;
+            cy = pTop + pH * 0.5;
+            maxR = Math.min(pW * 0.36, pH * 0.36, 128);
           }
 
           if (!hero._userSteps) {
